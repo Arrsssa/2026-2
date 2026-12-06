@@ -1,22 +1,34 @@
 # Campus AI Studio | 인공지능모델운영 기말 프로젝트
 
-Campus AI Studio는 FastAPI와 Streamlit으로 만든 AI 실습 웹 앱입니다. 댓글 답변 초안 작성, 문서 질의응답(RAG), 데이터 분석 및 Titanic 생존 예측, 고양이·강아지 분류, 객체 탐지를 한 곳에서 시연할 수 있습니다.
+AI 모델을 직접 학습시키는 데 그치지 않고, **웹 화면에서 모델을 실행하고 결과와 근거를 확인하는 과정**을 구현한 실습 프로젝트입니다. 사용자는 Streamlit 화면에서 댓글·문서·이미지를 입력하고, FastAPI는 요청에 맞는 모델이나 분석 결과를 반환합니다. 기본 UI는 한국어입니다.
 
-| 기능 | 시연 내용 |
+## 무엇을 할 수 있나요?
+
+| 기능 | 사용한 모델·기술 | 결과와 확인 방법 |
+| --- | --- | --- |
+| **댓글 자동 답변** | Gemini + LangChain 도구 호출 | 가상 제품 **Study Light**에 대한 댓글을 직접 입력하면 FAQ를 조회해 **답변 초안**을 작성합니다. 찾은 근거와 초안을 확인할 수 있으며, 실제 댓글을 자동으로 게시하지 않습니다. [에이전트](backend/agent.py) · [FAQ 도구](backend/tools.py) |
+| **문서 질의응답(RAG)** | Gemini 임베딩 + 벡터 검색 + Gemini 답변 생성 | PDF 또는 TXT에서 질문과 관련된 내용을 찾아 답변합니다. PDF는 인용문과 페이지 번호를 표시하고, 근거가 없으면 답을 찾지 못했다고 표시합니다. 질문 TXT를 별도로 올려 여러 질문을 실행할 수도 있습니다. [검색·답변 처리](backend/rag.py) · [질문 파일 화면](frontend/rag_batch.py) |
+| **데이터 분석 · Titanic** | pandas + 분류 모델 6종 | Bitly의 운영체제 비율과 MovieLens의 장르별 평점 차이를 시각화합니다. Titanic에서는 5겹 교차 검증으로 모델을 비교합니다. [분석 스크립트](scripts/build_analytics.py) · [계산 결과](data/analytics/) |
+| **고양이·강아지 분류** | 사전 학습된 ResNet-18 | **사진 전체**를 보고 고양이 또는 강아지로 분류합니다. 점수가 기준에 미치지 못하면 `판별 어려움`으로 표시합니다. [분류·탐지 코드](backend/vision.py) |
+| **객체 탐지** | 사전 학습된 YOLOv8n | **사진 속 여러 객체의 종류와 위치**를 찾아 사각형과 이름을 표시합니다. 예를 들어 한 사진에서 고양이 두 마리와 리모컨의 위치를 각각 보여 줍니다. [분류·탐지 코드](backend/vision.py) · [이미지 업로드 화면](frontend/vision.py) |
+
+### Titanic: 평가 점수와 기준 예측 일치율의 차이
+
+KNN, 로지스틱 회귀, 나이브 베이즈, 결정 트리, 랜덤 포레스트, XGBoost를 비교했습니다. Recall, F1, AUROC, PR-AUC는 **실제 생존 여부가 있는 `train.csv`의 검증 폴드에서 계산**했습니다. 평균 PR-AUC가 가장 높았던 모델은 랜덤 포레스트입니다. `test.csv`의 **377/418(90.19%)은 기준 예측 파일과의 일치율**이며, 실제 생존 여부를 기준으로 계산한 정확도가 아닙니다.
+
+## 폴더 안내
+
+| 경로 | 역할 |
 | --- | --- |
-| 댓글 자동 답변 | 가상의 제품 Study Light에 대한 댓글을 입력하면 FAQ를 조회해 답변 초안을 작성합니다. 실제 게시물에 자동으로 답글을 달지 않습니다. |
-| 문서 질의응답 | PDF 또는 TXT에 근거해 답변하고 출처를 표시합니다. 질문 파일을 올려 여러 질문을 순서대로 실행할 수 있습니다. |
-| 데이터 분석 · 타이타닉 | Bitly와 MovieLens 시각화, Titanic 생존 예측 모델 6개의 평가 결과를 보여 줍니다. |
-| 고양이·강아지 분류 | 사전 학습된 ResNet-18로 사진 전체를 분류합니다. 판단이 어려운 사진은 별도로 표시합니다. |
-| 객체 탐지 | 사전 학습된 YOLOv8n으로 사진 속 객체의 종류와 위치를 찾고 경계 상자를 표시합니다. |
+| [`frontend/`](frontend/) | Streamlit 화면, 한국어·러시아어 표시, 댓글·파일 입력 및 결과 표시 |
+| [`backend/`](backend/) | FastAPI, 모델 실행, FAQ 검색, 문서 검색 및 [SQLite 기록 저장](backend/storage.py) |
+| [`scripts/`](scripts/) | EDA/Titanic 재현 스크립트와 컴퓨터 비전 가중치 준비 |
+| [`data/analytics/`](data/analytics/) | 웹 화면에서 읽는 분석 결과 JSON과 Titanic 예측 CSV |
+| [`demo/`](demo/) | [한국어 시연 순서](demo/defense_ko.md), [시연용 PDF](demo/studio_rules_ko.pdf), 댓글 처리 확인 스크립트 |
+| [`tests/`](tests/) | 웹훅, 에이전트, RAG, SQLite 및 제품 시연에 대한 자동 테스트 |
 
-기본 화면은 한국어입니다. `한국어 / Русский` 전환은 모든 탭에서 사용할 수 있으며, 러시아어 선택은 `?lang=ru`로 유지됩니다. 댓글과 초안의 원문은 번역하지 않고 그대로 표시합니다. [한국어 시연 가이드](demo/defense_ko.md)
-
-| 경로 | 내용 |
-| --- | --- |
-| `backend/`, `frontend/` | FastAPI 서버와 Streamlit 화면 |
-| `scripts/`, `data/analytics/` | 분석 재현 스크립트와 계산 결과 |
-| `tests/`, `demo/` | 자동 테스트, 시연 자료, 댓글 처리 검증 스크립트 |
+<details>
+<summary>개발자용 실행 가이드: 로컬 실행, API, 분석 재현, Docker, Railway</summary>
 
 ## 로컬 실행 (Windows / Python 3.11)
 
@@ -190,3 +202,5 @@ python -m uvicorn backend.main:create_app --factory --host 0.0.0.0 --port 8000 -
 ```
 
 Public Networking은 `web`에서만 켭니다. Railway가 root 소유로 마운트한 볼륨에 SQLite를 기록할 수 있도록 `RAILWAY_RUN_UID=0`은 `api`에만 설정합니다. `GEMINI_API_KEY`는 `api` 서비스의 Variables에만 저장하며, Git이나 Docker 빌드의 `ARG`·`ENV`에 넣지 않습니다. 공개 시연에는 가상의 댓글과 문서만 사용하세요. [도메인·포트 설정](https://docs.railway.com/networking/domains/working-with-domains) · [볼륨 권한](https://docs.railway.com/volumes#permissions)
+
+</details>
