@@ -1,0 +1,33 @@
+services:
+  api:
+    image: ${CAMPUS_STUDIO_IMAGE:-campus-ai-studio:local}
+    build: .
+    init: true
+    environment:
+      - GEMINI_API_KEY
+      - COMMENT_DB_PATH=/app/state/comments.sqlite3
+    volumes:
+      - comments_db:/app/state
+    ports:
+      - "127.0.0.1:${CAMPUS_API_PORT:-8010}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/settings', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
+
+  web:
+    image: ${CAMPUS_STUDIO_IMAGE:-campus-ai-studio:local}
+    init: true
+    command: ["python", "-m", "streamlit", "run", "frontend/app.py", "--server.address", "0.0.0.0", "--server.port", "8501", "--server.headless", "true", "--browser.gatherUsageStats", "false"]
+    environment:
+      COMMENT_API_URL: http://api:8000
+    ports:
+      - "127.0.0.1:${CAMPUS_WEB_PORT:-8511}:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  comments_db:
