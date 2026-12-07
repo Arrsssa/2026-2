@@ -230,7 +230,6 @@ language = st.segmented_control(
     format_func=LANGUAGES.__getitem__, label_visibility='collapsed', on_change=save_language,
 )
 text = TEXT[language]
-st.title('Campus AI Studio')
 
 modules = {
     'comments': (text['title'], text['comments_description']),
