@@ -27,6 +27,12 @@ LABELS = {
         'titanic': '타이타닉 · 생존 예측 모델 비교',
         'cv': 'train.csv {rows}명 · 층화 {folds}겹 교차 검증 평균',
         'cv_note': '결측값 대체, 표준화 및 범주 인코딩은 각 폴드의 학습 데이터로만 학습했습니다. PR-AUC는 평균 정밀도(AP)로 계산했습니다.',
+        'cv_diagram': '데이터를 어떻게 나눴나요? · 교차 검증 그림',
+        'cv_split': '생존 여부가 표시된 train.csv의 {rows}명을 {folds}개 그룹으로 나눴습니다. 각 그룹의 생존자 비율은 비슷하게 유지했습니다.',
+        'cv_group': '그룹', 'cv_run': '실행 순서', 'cv_role': '데이터 용도',
+        'cv_fit': '학습', 'cv_check': '검증',
+        'cv_why': '매번 한 그룹을 검증용으로 남기고 나머지로 학습합니다. 검증 데이터의 정보가 학습에 들어가지 않도록, 전처리 기준도 그때의 학습 데이터로만 정합니다.',
+        'cv_final': '각 그룹은 한 번씩 검증에 쓰입니다. test.csv는 교차 검증에 넣지 않고 최종 예측에만 사용했습니다.',
         'model': '모델', 'winner': '선택 모델 · {model}',
         'winner_note': '교차 검증 PR-AUC가 가장 높은 모델을 전체 train.csv로 학습해 test.csv를 예측했습니다.',
         'agreement': '기준 예측과의 일치율',
@@ -45,6 +51,12 @@ LABELS = {
         'titanic': 'Titanic · сравнение моделей выживания',
         'cv': 'train.csv, {rows} пассажиров · среднее по {folds} стратифицированным фолдам',
         'cv_note': 'Заполнение пропусков, масштабирование и кодирование обучались внутри каждого фолда. PR-AUC рассчитана методом average precision (AP).',
+        'cv_diagram': 'Как делили данные · схема кросс-валидации',
+        'cv_split': 'Размеченные данные {rows} пассажиров из train.csv разделили на {folds} групп. Доля выживших в группах примерно одинаковая.',
+        'cv_group': 'Группа', 'cv_run': 'Прогон', 'cv_role': 'Назначение',
+        'cv_fit': 'Обучение', 'cv_check': 'Проверка',
+        'cv_why': 'В каждом прогоне одну группу оставляем для проверки, на остальных обучаем модель. Параметры предобработки считаем только по обучающим группам, чтобы данные проверки не повлияли на обучение.',
+        'cv_final': 'Каждая группа служит для проверки один раз. test.csv не участвует в кросс-валидации: на нём делаем только итоговый прогноз.',
         'model': 'Модель', 'winner': 'Выбранная модель · {model}',
         'winner_note': 'Модель с наибольшей средней PR-AUC переобучена на всём train.csv для прогноза на test.csv.',
         'agreement': 'Совпадение с базовым прогнозом',
@@ -89,6 +101,24 @@ def movielens_chart(records, text, language):
     ).properties(height=370)
 
 
+def cv_chart(fold_count, text):
+    folds = list(range(1, fold_count + 1))
+    cells = [
+        {'group': group, 'run': run, 'role': text['cv_check'] if group == run else text['cv_fit']}
+        for run in folds for group in folds
+    ]
+    return alt.Chart(alt.Data(values=cells)).mark_rect(cornerRadius=4).encode(
+        x=alt.X('group:O', title=text['cv_group'], sort=folds, scale=alt.Scale(padding=0.08)),
+        y=alt.Y('run:O', title=text['cv_run'], sort=folds, scale=alt.Scale(padding=0.08)),
+        color=alt.Color('role:N', title=None, scale=alt.Scale(
+            domain=[text['cv_fit'], text['cv_check']], range=['#C3D6EE', '#D05B24'],
+        ), legend=alt.Legend(orient='bottom')),
+        tooltip=[alt.Tooltip('run:O', title=text['cv_run']),
+                 alt.Tooltip('group:O', title=text['cv_group']),
+                 alt.Tooltip('role:N', title=text['cv_role'])],
+    ).properties(height=165)
+
+
 def show_analytics(language, call_api):
     text = LABELS[language]
     try:
@@ -111,6 +141,11 @@ def show_analytics(language, call_api):
     titanic = data['titanic']
     st.subheader(text['titanic'])
     st.caption(text['cv'].format(rows=titanic['train_rows'], folds=titanic['cv_folds']))
+    with st.expander(text['cv_diagram']):
+        st.write(text['cv_split'].format(rows=titanic['train_rows'], folds=titanic['cv_folds']))
+        st.altair_chart(cv_chart(titanic['cv_folds'], text), width='stretch')
+        st.write(text['cv_why'])
+        st.caption(text['cv_final'])
     st.table([
         {text['model']: row['model'], 'Recall': f'{row["recall"]:.4f}', 'F1': f'{row["f1"]:.4f}',
          'AUROC': f'{row["auroc"]:.4f}', 'PR-AUC': f'{row["pr_auc"]:.4f}'}
